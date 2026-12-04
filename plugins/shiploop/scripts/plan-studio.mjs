@@ -6,6 +6,7 @@ import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, watch, writeFileSync } from "node:fs";
 import http from "node:http";
 import { basename, join } from "node:path";
+import { PATHS, ROOT } from "./store.mjs";
 
 const [cmd, storeDir, ...rest] = process.argv.slice(2);
 if (!cmd || !storeDir) {
@@ -186,12 +187,12 @@ function injectOverlay(html) {
 
 // Returns true when a waiting shiploop run consumed the verdict (so no session hook should act on it).
 function bridgeShiploopAnswer(rev) {
-  const qFile = ".loop/QUESTION";
+  const qFile = PATHS.question;
   if (!existsSync(qFile)) return false;
   const q = readFileSync(qFile, "utf8");
   if (!/\bplan(\.md)?\b/i.test(q)) return false;
   if (rev.status === "approved") {
-    writeFileSync(".loop/ANSWER", "y\n");
+    writeFileSync(PATHS.answer, "y\n");
   } else if (rev.status === "changes_requested") {
     const parts = [];
     if (rev.summaryNote?.trim()) parts.push(rev.summaryNote.trim());
@@ -202,7 +203,7 @@ function bridgeShiploopAnswer(rev) {
       if (t.messages?.[0]?.body) parts.push(`#${t.number} ${t.messages[0].body}`);
     }
     const summary = (parts.join(" | ") || "Review comments saved").replace(/\s+/g, " ").trim().slice(0, 180);
-    writeFileSync(".loop/ANSWER", `${summary} (see ${feedbackPath})\n`);
+    writeFileSync(PATHS.answer, `${summary} (see ${feedbackPath})\n`);
   }
   return true;
 }
@@ -247,15 +248,15 @@ const server = http.createServer(async (req, res) => {
       return res.end(readFileSync(jsAsset, "utf8"));
     }
     if (req.method === "GET" && path === "/loop-status") {
-      if (existsSync(".loop/status.html")) {
+      if (existsSync(PATHS.status)) {
         res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
-        return res.end(readFileSync(".loop/status.html", "utf8"));
+        return res.end(readFileSync(PATHS.status, "utf8"));
       }
       res.writeHead(302, { Location: "/" });
       return res.end();
     }
     if (req.method === "GET" && path === "/api/state") {
-      return json(res, 200, { review, peers: peerList(), storeDir, hasLoopStatus: existsSync(".loop/status.html") });
+      return json(res, 200, { review, peers: peerList(), storeDir, hasLoopStatus: existsSync(PATHS.status) });
     }
     if (req.method === "GET" && path === "/api/events") {
       const clientId = url.searchParams.get("clientId") || randomUUID().slice(0, 8);
@@ -384,7 +385,7 @@ const server = http.createServer(async (req, res) => {
         review.status = "in_review";
         review.submittedAt = null;
         review.submittedBy = null;
-        rmSync(".loop/PLAN_SUBMITTED", { force: true });
+        rmSync(PATHS.planSubmitted, { force: true });
         saveReview(review);
         broadcast("submitted", { review });
         return json(res, 200, { ok: true, review });
@@ -396,11 +397,11 @@ const server = http.createServer(async (req, res) => {
       const md = saveReview(review);
       broadcast("submitted", { review });
       if (review.status === "approved" || review.status === "changes_requested") {
-        mkdirSync(".loop", { recursive: true });
+        mkdirSync(ROOT, { recursive: true });
         // A running loop acts on the verdict itself; only hand it to the Claude session when no loop is waiting.
         if (!bridgeShiploopAnswer(review)) {
           writeFileSync(
-            ".loop/PLAN_SUBMITTED",
+            PATHS.planSubmitted,
             `${JSON.stringify({ planId: review.planId, status: review.status, storeDir, feedbackPath, submittedAt: review.submittedAt })}\n`,
           );
         }

@@ -35,7 +35,7 @@
       "name": "shiploop",
       "source": "./plugins/shiploop",
       "description": "Unattended multi-stack (Python, dbt, Go, Rust, Node) task loop over TASKS.md with $0 diff protect, Claude review fallback, and interactive Visual Plan Studio.",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "category": "productivity",
       "keywords": [
         "loop",

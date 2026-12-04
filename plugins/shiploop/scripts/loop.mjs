@@ -2,12 +2,13 @@
 // Usage: node <plugin>/scripts/loop.mjs [--all] [--approve-plan] [--dry-run] [--no-open]
 // Pauses and pings you when an agent writes NEEDS_YOU, a stage fails, or protect flags gate edits/suppressions.
 import { spawn, spawnSync } from "node:child_process";
-import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { config, getCheckCommand } from "./config.mjs";
 import { askUser, createStatus, finish, setStage, startTask } from "./loop-ui.mjs";
 import { checkPlan, hasGoalFile, planFormat } from "./plan-check.mjs";
 import { classifyTask, hasCmd, inspectProtectedChanges, reviewChecklist, taskGuidance } from "./stacks.mjs";
+import { assignIds, ensureStore, logEvent, markDone, nextOpen, PATHS, readTasks, taskDir } from "./store.mjs";
 
 const TASKS = config.tasks;
 const flags = new Set(process.argv.slice(2));
@@ -77,17 +78,9 @@ const build = (prompt) =>
   ]);
 
 function pick() {
-  if (!existsSync(TASKS)) return null;
-  const lines = readFileSync(TASKS, "utf8").split("\n");
-  const i = lines.findIndex((l) => l.startsWith("- [ ] "));
-  if (i < 0) return null;
-  const text = lines[i].slice(6).trim();
-  const slug = text
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .slice(0, 40)
-    .replace(/^-|-$/g, "");
-  return { i, text, slug, type: classifyTask(text, config.detected.stacks), dir: `.loop/${slug}` };
+  const t = nextOpen(TASKS);
+  if (!t) return null;
+  return { ...t, type: classifyTask(t.text, config.detected.stacks), dir: taskDir(t.id ?? "new") };
 }
 
 function needsYou(r) {
@@ -99,7 +92,7 @@ function needsYou(r) {
 }
 
 // Runs a stage; on NEEDS_YOU or failure, pauses for the user and retries with their answer.
-// Every answer is kept in .loop/lessons.md: repeats should become a check, not a habit.
+// Every stage and answer goes to .loop/events.jsonl: repeated answers should become a check, not a habit.
 async function step(task, name, fn) {
   let guidance = "";
   for (;;) {
@@ -107,6 +100,7 @@ async function step(task, name, fn) {
     const r = await fn(guidance);
     appendFileSync(`${task.dir}/${name}.log`, `${r.out}\n---\n`);
     const question = needsYou(r);
+    logEvent({ task: task.id, kind: "stage", stage: name, ok: !question, costUsd: r.cost ?? 0 });
     if (!question) {
       setStage(status, name, "ok", r.cost);
       return r.out;
@@ -114,7 +108,7 @@ async function step(task, name, fn) {
     setStage(status, name, "waiting", r.cost);
     const answer = await askUser(status, question);
     if (!answer || answer === "q") stop(task, name, question);
-    appendFileSync(".loop/lessons.md", `- ${task.slug} · ${name}: ${question} → ${answer}\n`);
+    logEvent({ task: task.id, kind: "answer", stage: name, question, answer });
     answered += 1;
     guidance = `\n\nYou asked: "${question}". The user answered: ${answer}`;
   }
@@ -122,7 +116,7 @@ async function step(task, name, fn) {
 
 function stop(task, name, question) {
   studioProc?.kill("SIGTERM");
-  writeFileSync(`${task.dir}/BLOCKED`, `${name}: ${question}\n`);
+  logEvent({ task: task.id, kind: "blocked", stage: name, question });
   setStage(status, name, "fail");
   finish(status, `✗ Stopped at ${name}. Branch ${status.branch} kept as is.`);
   process.exit(1);
@@ -202,9 +196,7 @@ const cleanMessage = (text) =>
     .trim();
 
 async function ship(task, untrackedAtStart) {
-  const lines = readFileSync(TASKS, "utf8").split("\n");
-  lines[task.i] = `- [x] ${task.text}`;
-  writeFileSync(TASKS, lines.join("\n"));
+  markDone(TASKS, task.id);
   stageFiles(untrackedAtStart);
   const goalHint = hasGoalFile(config.goal) ? `the ${config.goal} outcome it serves and ` : "";
   const msgPrompt = `Write a conventional commit message for task "${task.text}". Subject max 72 chars.
@@ -216,6 +208,7 @@ Body: ${goalHint}what changed and why. Output only the message.\n\n${git("diff",
     ["commit", "-q", "-m", `${msg}\n\nCo-Authored-By: Claude <noreply@anthropic.com>`],
     { encoding: "utf8" },
   );
+  if (r.status === 0) logEvent({ task: task.id, kind: "shipped", branch: status.branch, commit: git("rev-parse", "--short", "HEAD") });
   return { ok: r.status === 0, out: `${r.stdout}${r.stderr}`, cost: note.cost ?? 0 };
 }
 
@@ -335,12 +328,21 @@ ${docsNote}Map first, read all then edit all, test once. Finish when \`${gateCmd
   status.done += 1;
 }
 
+let current;
 process.on("SIGTERM", () => {
   child?.kill("SIGTERM");
+  if (current) logEvent({ task: current.id, kind: "stopped", stage: status?.stages.find((s) => s.state === "running" || s.state === "waiting")?.name });
   studioProc?.kill("SIGTERM");
   if (status) finish(status, `✗ Stopped by you. Branch ${status.branch} kept as is.`);
   process.exit(1);
 });
+
+// Stable ids go in once, as their own commit, so a stopped run never leaves TASKS.md dirty.
+function commitTaskIds() {
+  if (!assignIds(TASKS)) return;
+  const tracked = spawnSync("git", ["ls-files", "--error-unmatch", TASKS]).status === 0;
+  if (tracked) git("commit", "-q", "-m", "chore: assign shiploop task ids", "--", TASKS);
+}
 
 async function main() {
   if (git("status", "--porcelain", "--untracked-files=no")) {
@@ -351,23 +353,27 @@ async function main() {
   if (!first) return console.log(`No open tasks in ${TASKS}.`);
   if (flags.has("--dry-run")) {
     const rev = resolveReviewer();
-    console.log(`Next: [${first.type}] ${first.text}`);
+    console.log(`Next: [${first.type}] ${first.text} #${first.id ?? "(id on first run)"}`);
     console.log(`Stacks: ${config.detected.stacks.join(", ") || "generic"}${config.detected.dbtDir ? ` (dbt: ${config.detected.dbtDir})` : ""}`);
     console.log(`Gate: ${getCheckCommand()}`);
     console.log(`Review: ${rev.label} · Protect: ${config.protect.length} gate paths + diff checks`);
     return;
   }
-  mkdirSync(".loop", { recursive: true });
+  ensureStore();
   const untrackedAtStart = new Set(git("ls-files", "--others", "--exclude-standard").split("\n"));
   const branch = `loop/${new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "")}`;
   spawnSync("git", ["switch", "-q", "-c", branch]);
-  const open = readFileSync(TASKS, "utf8").match(/^- \[ \] /gm)?.length ?? 1;
+  commitTaskIds();
+  const open = readTasks(TASKS).filter((t) => !t.done).length || 1;
   status = createStatus(branch, flags.has("--all") ? open : 1);
-  startTask(status, first);
-  if (!flags.has("--no-open")) spawnSync("open", [".loop/status.html"]);
-  for (let task = first; task; task = flags.has("--all") ? pick() : null)
+  const firstTask = pick();
+  startTask(status, firstTask);
+  if (!flags.has("--no-open")) spawnSync("open", [PATHS.status]);
+  for (let task = firstTask; task; task = flags.has("--all") ? pick() : null) {
+    current = task;
     await runTask(task, untrackedAtStart);
-  const lessons = answered ? ` · ${answered} answer(s) in .loop/lessons.md: turn repeats into checks` : "";
+  }
+  const lessons = answered ? ` · ${answered} answer(s) logged: run ctl.mjs lessons and turn repeats into checks` : "";
   finish(
     status,
     `✓ Done on ${branch} (${status.done} task)${lessons}. Merge: git switch - && git merge --ff-only ${branch}`,

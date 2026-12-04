@@ -1,8 +1,9 @@
 // Deterministic plan validator: pins the goal, approach, proof, and done criteria.
 // Supports both END-GOAL.md repos (Outcome: O1-9) and standalone TASKS.md repos (Type: feat|fix|refactor|data).
 import { existsSync, readFileSync } from "node:fs";
+import { config } from "./config.mjs";
 
-export const hasGoalFile = (file = "END-GOAL.md") => existsSync(file);
+export const hasGoalFile = (file = config.goal) => existsSync(file);
 
 export function planFormat(hasGoal = true) {
   const first = hasGoal
@@ -25,14 +26,14 @@ const BASE_RULES = [
   ["done when", /^Done when:\s*\S/im],
 ];
 
-export function checkPlan(text, { requireOutcome = existsSync("END-GOAL.md") } = {}) {
+export function checkPlan(text, { requireOutcome = hasGoalFile() } = {}) {
   const rules = requireOutcome ? [["outcome", /^Outcome:\s*O[1-9]\b/im], ...BASE_RULES] : BASE_RULES;
   const missing = rules.filter(([, re]) => !re.test(text)).map(([name]) => name);
   const outcome = text.match(/^Outcome:\s*O([1-9])/im)?.[1] ?? null;
   return { ok: missing.length === 0, missing, outcome };
 }
 
-export function readOutcomes(file = "END-GOAL.md") {
+export function readOutcomes(file = config.goal) {
   if (!existsSync(file)) return [];
   return readFileSync(file, "utf8")
     .split("\n")
