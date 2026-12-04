@@ -1,11 +1,11 @@
-// Control a running shiploop from Claude or a shell: status | answer <text> | stop | hook
-import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+// Control a running shiploop from Claude or a shell: status | answer <text> | stop | lessons | hook
+import { existsSync, readFileSync, rmSync } from "node:fs";
 import { ICON } from "./loop-ui.mjs";
+import { lessons as readLessons, PATHS, readEvents, readInbox, readState, writeInbox } from "./store.mjs";
 
 process.chdir(process.env.CLAUDE_PROJECT_DIR ?? process.cwd());
 const [cmd, ...rest] = process.argv.slice(2);
-const read = (f) => (existsSync(f) ? readFileSync(f, "utf8").trim() : "");
-const question = read(".loop/QUESTION");
+const question = readInbox("question");
 
 function alive(pid) {
   try {
@@ -17,9 +17,8 @@ function alive(pid) {
 }
 
 function state() {
-  const raw = read(".loop/state");
-  if (!raw) return null;
-  const s = JSON.parse(raw);
+  const s = readState();
+  if (!s) return null;
   return { ...s, running: !s.finished && alive(s.pid) };
 }
 
@@ -29,20 +28,22 @@ function status() {
   const stages = s.stages.map((st) => `${ICON[st.state]} ${st.name}`).join("  ");
   const where = s.running ? "running" : s.finished || "stopped";
   const ask = question ? `\n✋ Needs you: ${question}` : "";
-  return `▶ ${s.task}\n${stages}\n$${s.costUsd.toFixed(2)} · ${s.branch} · ${where}${ask}`;
+  const last = readEvents().findLast((e) => e.task === s.taskId && e.kind === "blocked");
+  const blocked = !s.running && last ? `\n✗ Blocked at ${last.stage}: ${last.question}` : "";
+  return `▶ ${s.task}${s.taskId ? ` #${s.taskId}` : ""}\n${stages}\n$${s.costUsd.toFixed(2)} · ${s.branch} · ${where}${ask}${blocked}`;
 }
 
 function answer() {
   if (!question) return "Nothing is waiting for an answer.";
   const text = rest.join(" ").trim();
   if (!text) return `Waiting on: ${question}`;
-  writeFileSync(".loop/ANSWER", `${text}\n`);
+  writeInbox("answer", text);
   return text === "q" ? "Sent q: the loop stops." : "Sent. The loop continues.";
 }
 
 function stop() {
   if (question) {
-    writeFileSync(".loop/ANSWER", "q\n");
+    writeInbox("answer", "q");
     return "Sent q: the loop stops.";
   }
   const s = state();
@@ -51,17 +52,24 @@ function stop() {
   return `Stopped. Branch ${s.branch} kept as is.`;
 }
 
+// Every answer you gave a paused loop. Repeats are a sign the project needs a check or a doc line.
+function lessons() {
+  const all = readLessons();
+  if (!all.length) return "No answers logged yet.";
+  return all.map((e) => `- #${e.task} · ${e.stage}: ${e.question} → ${e.answer}`).join("\n");
+}
+
 // SessionStart / UserPromptSubmit: stdout becomes context, so Claude sees a waiting question or plan verdict.
 function hook() {
   const msgs = [];
-  if (existsSync(".loop/PLAN_SUBMITTED")) {
+  if (existsSync(PATHS.planSubmitted)) {
     try {
-      const p = JSON.parse(readFileSync(".loop/PLAN_SUBMITTED", "utf8"));
-      rmSync(".loop/PLAN_SUBMITTED", { force: true });
+      const p = JSON.parse(readFileSync(PATHS.planSubmitted, "utf8"));
+      rmSync(PATHS.planSubmitted, { force: true });
       const act = p.status === "approved" ? "proceed to implement it" : "revise the plan";
       msgs.push(`Plan "${p.planId}" was ${p.status.toUpperCase()} in Plan Studio. Read ${p.feedbackPath} and ${act}.`);
     } catch {
-      rmSync(".loop/PLAN_SUBMITTED", { force: true });
+      rmSync(PATHS.planSubmitted, { force: true });
     }
   }
   if (question) {
@@ -70,6 +78,6 @@ function hook() {
   return msgs.join("\n");
 }
 
-const COMMANDS = { status, answer, stop, hook };
-const out = (COMMANDS[cmd] ?? (() => "Usage: ctl.mjs status | answer <text> | stop | hook"))();
+const COMMANDS = { status, answer, stop, lessons, hook };
+const out = (COMMANDS[cmd] ?? (() => "Usage: ctl.mjs status | answer <text> | stop | lessons | hook"))();
 if (out) console.log(out);

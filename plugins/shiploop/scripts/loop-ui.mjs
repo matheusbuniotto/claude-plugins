@@ -3,6 +3,7 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createInterface } from "node:readline/promises";
+import { PATHS, writeInbox, writeState } from "./store.mjs";
 
 const STAGES = ["plan", "implement", "check", "review", "protect", "ship"];
 export const ICON = { pending: "·", running: "◐", ok: "✓", fail: "✗", waiting: "✋" };
@@ -20,6 +21,7 @@ export function createStatus(branch, total) {
 
 export function startTask(s, task) {
   s.task = task.text;
+  s.taskId = task.id;
   s.dir = task.dir;
   s.stages = STAGES.map((name) => ({ name, state: "pending", t0: 0, ms: 0, costUsd: 0 }));
   render(s);
@@ -48,15 +50,15 @@ export async function askUser(s, question) {
   render(s);
   notify(`Needs you: ${question}`);
   paused = true;
-  writeFileSync(".loop/QUESTION", `${question}\n`);
+  writeInbox("question", question);
   if (!tty) console.log(`NEEDS_YOU ${question} (reply with /shiploop:answer or write .loop/ANSWER)`);
   const ac = new AbortController();
   const answers = [waitForFile(ac.signal)];
   if (process.stdin.isTTY) answers.push(askTerminal(ac.signal));
   const answer = await Promise.race(answers);
   ac.abort();
-  rmSync(".loop/QUESTION", { force: true });
-  rmSync(".loop/ANSWER", { force: true });
+  rmSync(PATHS.question, { force: true });
+  rmSync(PATHS.answer, { force: true });
   paused = false;
   s.question = "";
   render(s);
@@ -76,7 +78,7 @@ async function askTerminal(signal) {
 
 async function waitForFile(signal) {
   while (!signal.aborted) {
-    if (existsSync(".loop/ANSWER")) return readFileSync(".loop/ANSWER", "utf8").trim();
+    if (existsSync(PATHS.answer)) return readFileSync(PATHS.answer, "utf8").trim();
     await new Promise((r) => setTimeout(r, 1000));
   }
   return "";
@@ -88,8 +90,8 @@ const money = (n) => (n ? `$${n.toFixed(2)}` : "");
 const esc = (t) => t.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
 function render(s) {
-  writeFileSync(".loop/status.html", html(s));
-  writeFileSync(".loop/state", JSON.stringify({ ...s, pid: process.pid }));
+  writeFileSync(PATHS.status, html(s));
+  writeState({ ...s, pid: process.pid });
   if (tty && !paused) renderTerminal(s);
   else if (!tty) console.log(s.stages.map((st) => `${ICON[st.state]} ${st.name}`).join("  "));
 }
@@ -103,7 +105,7 @@ function renderTerminal(s) {
   const ask = s.question ? `\n\x1b[33m✋ Needs you:\x1b[0m ${s.question}` : "";
   const end = s.finished ? `\n${s.finished}` : "";
   process.stdout.write(
-    `\x1b[H\x1b[J\x1b[1m${head}\x1b[0m\n▶ ${s.task}\n${rows.join("\n")}${ask}${end}\n\nlogs: ${s.dir}/  ·  board: .loop/status.html\n`,
+    `\x1b[H\x1b[J\x1b[1m${head}\x1b[0m\n▶ ${s.task}\n${rows.join("\n")}${ask}${end}\n\nlogs: ${s.dir}/  ·  board: ${PATHS.status}\n`,
   );
 }
 

@@ -1,34 +1,30 @@
 // Goal board: project progress from TASKS.md, optional END-GOAL.md, plans, and the resolved gate.
 // Usage: node <plugin>/scripts/goal.mjs [--no-check] [--no-open]   → .loop/goal.html
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { basename } from "node:path";
 import { config, getCheckCommand } from "./config.mjs";
 import { checkPlan, readOutcomes } from "./plan-check.mjs";
+import { listPlans, PATHS, readTasks as readTaskFile, ROOT, taskStates } from "./store.mjs";
 
 const flags = new Set(process.argv.slice(2));
 const repoName = basename(process.cwd());
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
 function readTasks() {
-  if (!existsSync(config.tasks)) return [];
-  return readFileSync(config.tasks, "utf8")
-    .split("\n")
-    .map((l) => l.match(/^- \[( |x)\] (.+)$/))
-    .filter(Boolean)
-    .map((m) => ({
-      done: m[1] === "x",
-      text: m[2],
-      outcomes: [...m[2].matchAll(/\bO([1-9])\b/g)].map((x) => x[1]),
-    }));
+  const states = taskStates();
+  return readTaskFile(config.tasks).map((t) => ({ ...t, run: t.id ? states[t.id] : undefined }));
 }
 
-function readPlans(requireOutcome) {
-  if (!existsSync(".loop")) return [];
-  return readdirSync(".loop", { withFileTypes: true })
-    .filter((d) => d.isDirectory() && existsSync(`.loop/${d.name}/plan.md`))
-    .map((d) => ({ name: d.name, ...checkPlan(readFileSync(`.loop/${d.name}/plan.md`, "utf8"), { requireOutcome }) }));
-}
+const readPlans = (requireOutcome) =>
+  listPlans().map((p) => ({ name: p.kind === "tasks" ? `#${p.name}` : p.name, ...checkPlan(p.text, { requireOutcome }) }));
+
+// ✓ done · ✗ blocked · ◐ in a run · ○ open
+const mark = (t) => (t.done ? "✓" : t.run?.state === "blocked" ? "✗" : t.run?.state === "running" ? "◐" : "○");
+const taskLine = (t) => {
+  const why = !t.done && t.run?.state === "blocked" ? ` <small>blocked at ${esc(t.run.stage)}: ${esc(t.run.question)}</small>` : "";
+  return `<li class="${t.done ? "d" : ""}">${mark(t)} ${esc(t.text)}${t.id ? ` <small>#${t.id}</small>` : ""}${why}</li>`;
+};
 
 function gate() {
   const cmd = getCheckCommand();
@@ -50,9 +46,7 @@ function card(o, tasks) {
   const mine = tasks.filter((t) => t.outcomes.includes(o.n));
   const state = outcomeState(mine);
   const pct = mine.length ? Math.round((100 * mine.filter((t) => t.done).length) / mine.length) : 0;
-  const list = mine
-    .map((t) => `<li class="${t.done ? "d" : ""}">${t.done ? "✓" : "○"} ${esc(t.text)}</li>`)
-    .join("");
+  const list = mine.map(taskLine).join("");
   const hint = state === "gap" ? `<p class="hint">Add a task tagged O${o.n} to ${config.tasks}.</p>` : "";
   return `<section class="card ${state}"><header><b>O${o.n} · ${esc(o.title)}</b><span>${LABEL[state]}</span></header>
 <div class="bar"><i style="width:${pct}%"></i></div><p class="mut">${esc(o.text).replace(/`([^`]+)`/g, "<code>$1</code>")}</p><ul>${list}</ul>${hint}</section>`;
@@ -60,7 +54,7 @@ function card(o, tasks) {
 
 function standaloneTasks(tasks) {
   if (!tasks.length) return `<p class="mut">No tasks found in ${esc(config.tasks)}.</p>`;
-  const items = tasks.map((t) => `<li class="${t.done ? "d" : ""}">${t.done ? "✓" : "○"} ${esc(t.text)}</li>`).join("");
+  const items = tasks.map(taskLine).join("");
   return `<section class="card"><ul>${items}</ul></section>`;
 }
 
@@ -113,11 +107,11 @@ ${body}
 
 const outcomes = readOutcomes(config.goal);
 const tasks = readTasks();
-mkdirSync(".loop", { recursive: true });
-writeFileSync(".loop/goal.html", page(outcomes, tasks, readPlans(outcomes.length > 0), gate()));
+mkdirSync(ROOT, { recursive: true });
+writeFileSync(PATHS.goal, page(outcomes, tasks, readPlans(outcomes.length > 0), gate()));
 const gaps = outcomes.filter((o) => !tasks.some((t) => t.outcomes.includes(o.n))).map((o) => `O${o.n}`);
 const gapStr = outcomes.length ? ` · gaps: ${gaps.join(" ") || "none"}` : "";
 console.log(
-  `goal: ${tasks.filter((t) => t.done).length}/${tasks.length} tasks${gapStr} → .loop/goal.html`,
+  `goal: ${tasks.filter((t) => t.done).length}/${tasks.length} tasks${gapStr} → ${PATHS.goal}`,
 );
-if (!flags.has("--no-open")) spawnSync("open", [".loop/goal.html"]);
+if (!flags.has("--no-open")) spawnSync("open", [PATHS.goal]);
