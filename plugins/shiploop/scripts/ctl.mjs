@@ -1,5 +1,5 @@
 // Control a running shiploop from Claude or a shell: status | answer <text> | stop | hook
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { ICON } from "./loop-ui.mjs";
 
 process.chdir(process.env.CLAUDE_PROJECT_DIR ?? process.cwd());
@@ -51,10 +51,23 @@ function stop() {
   return `Stopped. Branch ${s.branch} kept as is.`;
 }
 
-// SessionStart / UserPromptSubmit: stdout becomes context, so Claude sees a waiting question.
+// SessionStart / UserPromptSubmit: stdout becomes context, so Claude sees a waiting question or plan verdict.
 function hook() {
-  if (!question) return "";
-  return `shiploop is paused and needs the user: "${question}". Tell the user; they reply with /shiploop:answer <text>.`;
+  const msgs = [];
+  if (existsSync(".loop/PLAN_SUBMITTED")) {
+    try {
+      const p = JSON.parse(readFileSync(".loop/PLAN_SUBMITTED", "utf8"));
+      rmSync(".loop/PLAN_SUBMITTED", { force: true });
+      const act = p.status === "approved" ? "proceed to implement it" : "revise the plan";
+      msgs.push(`Plan "${p.planId}" was ${p.status.toUpperCase()} in Plan Studio. Read ${p.feedbackPath} and ${act}.`);
+    } catch {
+      rmSync(".loop/PLAN_SUBMITTED", { force: true });
+    }
+  }
+  if (question) {
+    msgs.push(`shiploop is paused and needs the user: "${question}". Tell the user; they reply with /shiploop:answer <text>.`);
+  }
+  return msgs.join("\n");
 }
 
 const COMMANDS = { status, answer, stop, hook };

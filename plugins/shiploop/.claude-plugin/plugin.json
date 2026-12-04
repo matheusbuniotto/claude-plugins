@@ -1,6 +1,6 @@
 {
   "name": "shiploop",
-  "version": "0.1.2",
-  "description": "Unattended pick > plan > implement > check > review > protect > ship loop over TASKS.md, with a live board and pauses when it needs you.",
+  "version": "0.2.0",
+  "description": "Unattended multi-stack (Python, dbt, Go, Rust, Node) task loop over TASKS.md with $0 diff protect, Claude review fallback, and interactive Visual Plan Studio.",
   "author": { "name": "har-x" }
 }
