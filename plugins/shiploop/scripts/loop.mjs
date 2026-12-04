@@ -26,7 +26,7 @@ const esc = (t) => String(t).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 const changedFiles = () =>
   git("status", "--porcelain")
     .split("\n")
-    .map((l) => l.slice(3).trim())
+    .map((l) => l.slice(3).trim().split(" -> ").pop()) // renames: keep the new path
     .filter(Boolean);
 
 function existingDocs() {

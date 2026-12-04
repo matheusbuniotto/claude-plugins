@@ -119,7 +119,8 @@ const argVal = (flag, fallback) => {
   const i = rest.indexOf(flag);
   return i >= 0 && rest[i + 1] ? rest[i + 1] : fallback;
 };
-const host = rest.includes("--lan") ? "0.0.0.0" : argVal("--host", "127.0.0.1");
+const lan = rest.includes("--lan");
+const host = lan ? "0.0.0.0" : argVal("--host", "127.0.0.1");
 const port = Number(argVal("--port", "0"));
 const noOpen = rest.includes("--no-open");
 const noNotify = rest.includes("--no-notify");
@@ -169,6 +170,7 @@ const readBody = (req) =>
     req.on("error", reject);
   });
 
+const escHtml = (t) => String(t).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 const json = (res, status, data) => {
   res.writeHead(status, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
   res.end(JSON.stringify(data));
@@ -182,11 +184,12 @@ function injectOverlay(html) {
   return `${html}\n${tags}\n`;
 }
 
+// Returns true when a waiting shiploop run consumed the verdict (so no session hook should act on it).
 function bridgeShiploopAnswer(rev) {
   const qFile = ".loop/QUESTION";
-  if (!existsSync(qFile)) return;
+  if (!existsSync(qFile)) return false;
   const q = readFileSync(qFile, "utf8");
-  if (!/\bplan(\.md)?\b/i.test(q)) return;
+  if (!/\bplan(\.md)?\b/i.test(q)) return false;
   if (rev.status === "approved") {
     writeFileSync(".loop/ANSWER", "y\n");
   } else if (rev.status === "changes_requested") {
@@ -201,19 +204,37 @@ function bridgeShiploopAnswer(rev) {
     const summary = (parts.join(" | ") || "Review comments saved").replace(/\s+/g, " ").trim().slice(0, 180);
     writeFileSync(".loop/ANSWER", `${summary} (see ${feedbackPath})\n`);
   }
+  return true;
 }
 
 const cssAsset = new URL("./studio.css", import.meta.url);
 const jsAsset = new URL("./studio.js", import.meta.url);
 
+// Same-origin guard: a submit can wake the loop and start a build, so reject foreign pages (CSRF)
+// and, unless --lan, any Host other than loopback (DNS rebinding).
+const LOOPBACK = /^(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/i;
+function trustedRequest(req) {
+  const hostHdr = req.headers.host || "";
+  if (!lan && !LOOPBACK.test(hostHdr)) return false;
+  if (req.method === "GET" || req.method === "HEAD") return true;
+  const origin = req.headers.origin;
+  if (!origin) return true; // non-browser clients (curl, scripts)
+  try {
+    return new URL(origin).host === hostHdr;
+  } catch {
+    return false;
+  }
+}
+
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host || "127.0.0.1"}`);
   const path = url.pathname;
+  if (!trustedRequest(req)) return json(res, 403, { error: "Forbidden origin" });
   try {
     if (req.method === "GET" && path === "/") {
       const raw = existsSync(planPath)
         ? readFileSync(planPath, "utf8")
-        : `<!doctype html><meta charset="utf-8"><title>${review.planId}</title><h1>Waiting for plan.html in ${storeDir}</h1>`;
+        : `<!doctype html><meta charset="utf-8"><title>${escHtml(review.planId)}</title><h1>Waiting for plan.html in ${escHtml(storeDir)}</h1>`;
       res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
       return res.end(injectOverlay(raw));
     }
@@ -376,11 +397,13 @@ const server = http.createServer(async (req, res) => {
       broadcast("submitted", { review });
       if (review.status === "approved" || review.status === "changes_requested") {
         mkdirSync(".loop", { recursive: true });
-        writeFileSync(
-          ".loop/PLAN_SUBMITTED",
-          `${JSON.stringify({ planId: review.planId, status: review.status, storeDir, feedbackPath, submittedAt: review.submittedAt })}\n`,
-        );
-        bridgeShiploopAnswer(review);
+        // A running loop acts on the verdict itself; only hand it to the Claude session when no loop is waiting.
+        if (!bridgeShiploopAnswer(review)) {
+          writeFileSync(
+            ".loop/PLAN_SUBMITTED",
+            `${JSON.stringify({ planId: review.planId, status: review.status, storeDir, feedbackPath, submittedAt: review.submittedAt })}\n`,
+          );
+        }
         notify(review.status === "approved" ? `✓ ${review.planId} approved` : `↺ ${review.planId}: changes requested`);
       }
       json(res, 200, { ok: true, review });
@@ -404,6 +427,10 @@ if (existsSync(storeDir)) {
     clearTimeout(watchTimer);
     watchTimer = setTimeout(() => {
       review.revision = (review.revision || 1) + 1;
+      // A new revision needs a fresh verdict; keep threads and decisions for context.
+      review.status = "in_review";
+      review.submittedAt = null;
+      review.submittedBy = null;
       saveReview(review);
       broadcast("plan_updated", { revision: review.revision, review });
     }, 150);

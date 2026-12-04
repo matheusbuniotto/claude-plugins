@@ -100,7 +100,8 @@ export function resolveCheck(cwd, detected, cfg = {}, changedFiles = []) {
       if (existsSync(join(cwd, "pytest.ini")) || /\[tool\.pytest\b/.test(pyproj) || existsSync(join(cwd, "tests")) || existsSync(join(cwd, "uv.lock"))) {
         pyCmds.push(`(${pyCmd(cwd, "pytest")} -q || [ $? -eq 5 ])`);
       }
-      cmds.push(pyCmds.length ? pyCmds.join(" && ") : `${pyCmd(cwd, "python3")} -m unittest discover`);
+      // unittest exits 5 when no tests ran (Python 3.12+); an empty suite is not a red gate.
+      cmds.push(pyCmds.length ? pyCmds.join(" && ") : `(${pyCmd(cwd, "python3")} -m unittest discover || [ $? -eq 5 ])`);
     } else if (s === "dbt") {
       const dirFlag = detected.dbtDir && detected.dbtDir !== "." ? ` --project-dir ${detected.dbtDir}` : "";
       const modelsPrefix = detected.dbtDir && detected.dbtDir !== "." ? `${detected.dbtDir}/models/` : "models/";

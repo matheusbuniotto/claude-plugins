@@ -13,3 +13,7 @@ jobs:
         run: jq empty .claude-plugin/marketplace.json plugins/sol/hooks/hooks.json plugins/sol/.claude-plugin/plugin.json
       - name: Tests
         run: bash plugins/sol/tests/test.sh
+      - name: shiploop syntax
+        run: |
+          for f in plugins/shiploop/scripts/*.mjs plugins/shiploop/scripts/*.js; do node --check "$f"; done
+          jq empty plugins/shiploop/.claude-plugin/plugin.json plugins/shiploop/hooks/hooks.json
