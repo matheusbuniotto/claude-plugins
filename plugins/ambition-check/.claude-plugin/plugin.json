@@ -1,0 +1,8 @@
+{
+  "name": "ambition-check",
+  "version": "0.1.0",
+  "description": "Challenge a plan or request for under-ambition (altitude, depth, range) and propose a bolder version you can still ship. Distilled from Felix Rieseberg's essay on being more ambitious with models.",
+  "author": { "name": "Matheus Buniotto" },
+  "license": "MIT",
+  "keywords": ["ambition", "planning", "review", "prompting"]
+}

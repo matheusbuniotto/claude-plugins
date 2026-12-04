@@ -45,6 +45,19 @@
         "multi-stack",
         "visual-plan"
       ]
+    },
+    {
+      "name": "ambition-check",
+      "source": "./plugins/ambition-check",
+      "description": "Challenge a plan or request for under-ambition and propose a bolder, still-shippable version (after Felix Rieseberg's essay).",
+      "version": "0.1.0",
+      "category": "productivity",
+      "keywords": [
+        "ambition",
+        "planning",
+        "review",
+        "prompting"
+      ]
     }
   ]
 }
