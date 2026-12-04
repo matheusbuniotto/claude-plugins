@@ -177,6 +177,13 @@ function protect(task, untrackedAtStart, guidance) {
   };
 }
 
+// Models sometimes wrap the message in ``` fences or add their own trailer; keep only the message.
+const cleanMessage = (text) =>
+  text
+    .replace(/^```\w*\n?|\n?```$/g, "")
+    .replace(/\n*Co-Authored-By:.*$/gim, "")
+    .trim();
+
 async function ship(task, untrackedAtStart) {
   const lines = readFileSync(TASKS, "utf8").split("\n");
   lines[task.i] = `- [x] ${task.text}`;
@@ -185,7 +192,7 @@ async function ship(task, untrackedAtStart) {
   const msgPrompt = `Write a conventional commit message for task "${task.text}". Subject max 72 chars.
 Body: the ${config.goal} outcome it serves and the hours or worry it removes. Output only the message.\n\n${git("diff", "--cached", "--stat")}`;
   const note = await claude(MODELS.note, msgPrompt);
-  const msg = (note.ok && note.out) || `feat: ${task.text.slice(0, 60)}`;
+  const msg = cleanMessage(note.ok ? note.out : "") || `feat: ${task.text.slice(0, 60)}`;
   const r = spawnSync(
     "git",
     ["commit", "-q", "-m", `${msg}\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`],

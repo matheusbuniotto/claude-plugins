@@ -35,7 +35,7 @@
       "name": "shiploop",
       "source": "./plugins/shiploop",
       "description": "Unattended pick > plan > implement > check > review > protect > ship loop over TASKS.md, with a live board and pauses when it needs you.",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "category": "productivity",
       "keywords": [
         "loop",
