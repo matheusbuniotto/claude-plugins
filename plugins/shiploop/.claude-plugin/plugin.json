@@ -1,6 +1,6 @@
 {
   "name": "shiploop",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Unattended pick > plan > implement > check > review > protect > ship loop over TASKS.md, with a live board and pauses when it needs you.",
   "author": { "name": "har-x" }
 }

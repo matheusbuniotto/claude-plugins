@@ -89,7 +89,7 @@ const esc = (t) => t.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
 function render(s) {
   writeFileSync(".loop/status.html", html(s));
-  writeFileSync(".loop/state.json", JSON.stringify({ ...s, pid: process.pid }));
+  writeFileSync(".loop/state", JSON.stringify({ ...s, pid: process.pid }));
   if (tty && !paused) renderTerminal(s);
   else if (!tty) console.log(s.stages.map((st) => `${ICON[st.state]} ${st.name}`).join("  "));
 }

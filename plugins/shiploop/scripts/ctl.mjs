@@ -17,7 +17,7 @@ function alive(pid) {
 }
 
 function state() {
-  const raw = read(".loop/state.json");
+  const raw = read(".loop/state");
   if (!raw) return null;
   const s = JSON.parse(raw);
   return { ...s, running: !s.finished && alive(s.pid) };
