@@ -9,7 +9,9 @@ Unattended multi-stack task loop for Claude Code (`pick > plan > implement > che
 
 Commands: `/shiploop:run [all] [approve]`, `/shiploop:plan <topic>`, `/shiploop:status`, `/shiploop:answer <reply>`, `/shiploop:stop`, `/shiploop:goal`.
 
-Settings: optional `shiploop.json` at the project root overrides `tasks`, `goal`, `check`, `stacks`, `dbtMode`, `visualPlan`, `budgetUsd`, `models`, `review`, `protect`, `unprotect`, and `allowedTools` (see `scripts/config.mjs`).
+Settings: optional `shiploop.json` at the project root overrides `tasks`, `goal`, `check`, `stacks`, `dbtMode`, `visualPlan`, `budgetUsd`, `profile`, `models`, `review`, `protect`, `unprotect`, and `allowedTools` (see `scripts/config.mjs`).
+
+Child sessions: `profile` (or `LOOP_PROFILE`) picks how each `claude -p` runs. `thin` (default) drops MCP and claude.ai connectors (project skills stay), and uses `~/.claude-thin` when it exists. `bare` uses `--bare` and needs `ANTHROPIC_API_KEY`; without one it falls back to `thin`. `full` uses your normal config.
 
 ## Storage
 

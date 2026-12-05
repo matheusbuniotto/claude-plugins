@@ -8,6 +8,7 @@ const DEFAULTS = {
   goal: "END-GOAL.md",
   check: "",
   budgetUsd: 3, // per claude call; LOOP_BUDGET_USD overrides
+  profile: "thin", // child `claude -p`: "thin" | "bare" | "full"; LOOP_PROFILE overrides
   dbtMode: "parse", // "parse" (offline-safe) | "build" (scoped <model>+1)
   visualPlan: true, // open Visual Plan Studio during --approve-plan
   stacks: ["auto"],
