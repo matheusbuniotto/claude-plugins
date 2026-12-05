@@ -7,7 +7,19 @@ Unattended multi-stack task loop for Claude Code (`pick > plan > implement > che
 - **Visual Plan Studio:** Serves `visual-explainer` plans with Figma pins, inline PR comments/suggestions, interactive open-question decision cards, live SSE sync, and approval handoff (`--wait` / `--approve-plan`).
 - **Second-engine review:** Uses `cursor-agent` (`composer-2.5`) when present, or falls back to read-only `claude`.
 
-Commands: `/shiploop:run [all] [approve]`, `/shiploop:plan <topic>`, `/shiploop:status`, `/shiploop:answer <reply>`, `/shiploop:stop`, `/shiploop:goal`.
+Commands:
+
+- `/shiploop:go [reply | goal <intent> | status | board | all | approve]` reads the project state and does the next useful thing:
+  - a paused loop: sends your args as the answer
+  - a running loop: shows status
+  - no goal and no open tasks: drafts `END-GOAL.md` with you
+  - outcomes with no task: drafts `O<n>`-tagged tasks
+  - open tasks: runs the loop
+  - everything done: opens the goal board
+- `/shiploop:plan <topic>` opens a visual plan in Plan Studio.
+- `/shiploop:stop` stops the loop and keeps its branch.
+
+v0.4 folded `run`, `status`, `answer` and `goal` into `go`. `node scripts/ctl.mjs mode` prints the detected mode as JSON.
 
 Settings: optional `shiploop.json` at the project root overrides `tasks`, `goal`, `check`, `stacks`, `dbtMode`, `visualPlan`, `budgetUsd`, `profile`, `models`, `review`, `protect`, `unprotect`, and `allowedTools` (see `scripts/config.mjs`).
 

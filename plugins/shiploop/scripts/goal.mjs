@@ -60,7 +60,7 @@ function standaloneTasks(tasks) {
 
 function planRows(plans, hasGoal) {
   if (!plans.length)
-    return "<p class='mut'>No loop plans yet. They appear after <code>/shiploop:run</code>.</p>";
+    return "<p class='mut'>No loop plans yet. They appear after <code>/shiploop:go</code>.</p>";
   return plans
     .map((p) => {
       const why = p.ok ? (hasGoal && p.outcome ? `serves O${p.outcome}` : "valid plan") : `missing: ${p.missing.join(", ")}`;
