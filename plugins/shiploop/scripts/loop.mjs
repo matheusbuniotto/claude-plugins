@@ -3,6 +3,8 @@
 // Pauses and pings you when an agent writes NEEDS_YOU, a stage fails, or protect flags gate edits/suppressions.
 import { spawn, spawnSync } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { config, getCheckCommand } from "./config.mjs";
 import { askUser, createStatus, finish, setStage, startTask } from "./loop-ui.mjs";
@@ -14,6 +16,7 @@ const TASKS = config.tasks;
 const flags = new Set(process.argv.slice(2));
 const BUDGET = process.env.LOOP_BUDGET_USD ?? String(config.budgetUsd);
 const MODELS = config.models;
+const PROFILE = childProfile(process.env.LOOP_PROFILE ?? config.profile);
 const STUDIO_SCRIPT = fileURLToPath(new URL("./plan-studio.mjs", import.meta.url));
 const ASK_RULE =
   "\nIf you need a decision only the user can make, or you are truly blocked, stop and output one line: NEEDS_YOU: <short question>.";
@@ -34,9 +37,20 @@ function existingDocs() {
   return ["AGENTS.md", "CLAUDE.md", config.goal].filter((f) => f && existsSync(f));
 }
 
-function run(cmd, argv) {
+// Token-lean child sessions. thin: no MCP, no claude.ai connectors; project skills kept; uses ~/.claude-thin
+// when present (keeps hooks + subagents). bare: `--bare` (needs ANTHROPIC_API_KEY, else falls back to thin).
+function childProfile(name) {
+  if (name === "full") return { name, flags: [], env: process.env };
+  if (name === "bare" && process.env.ANTHROPIC_API_KEY) return { name, flags: ["--bare"], env: process.env };
+  const env = { ...process.env, ENABLE_CLAUDEAI_MCP_SERVERS: "false", CLAUDE_CODE_SYNC_SKILLS: "0" };
+  const thinDir = join(homedir(), ".claude-thin");
+  if (!process.env.CLAUDE_CONFIG_DIR && existsSync(thinDir)) env.CLAUDE_CONFIG_DIR = thinDir;
+  return { name: "thin", flags: ["--strict-mcp-config"], env };
+}
+
+function run(cmd, argv, env = process.env) {
   return new Promise((resolve) => {
-    const p = spawn(cmd, argv, { stdio: ["ignore", "pipe", "pipe"] });
+    const p = spawn(cmd, argv, { stdio: ["ignore", "pipe", "pipe"], env });
     child = p;
     let stdout = "";
     let stderr = "";
@@ -49,18 +63,23 @@ function run(cmd, argv) {
 const runCheck = () => run("sh", ["-c", getCheckCommand(changedFiles())]);
 
 async function claude(model, prompt, extra = []) {
-  const r = await run("claude", [
-    "-p",
-    "--output-format",
-    "json",
-    "--model",
-    model,
-    "--max-budget-usd",
-    BUDGET,
-    ...extra,
-    "--",
-    prompt,
-  ]);
+  const r = await run(
+    "claude",
+    [
+      "-p",
+      ...PROFILE.flags,
+      "--output-format",
+      "json",
+      "--model",
+      model,
+      "--max-budget-usd",
+      BUDGET,
+      ...extra,
+      "--",
+      prompt,
+    ],
+    PROFILE.env,
+  );
   try {
     const j = JSON.parse(r.stdout);
     return { ok: r.ok && !j.is_error, out: String(j.result ?? ""), cost: j.total_cost_usd ?? 0 };
