@@ -44,14 +44,14 @@ export function finish(s, text) {
   notify(text);
 }
 
-// Asks once, answered from whichever comes first: the terminal, /shiploop:answer, or a .loop/ANSWER file.
+// Asks once, answered from whichever comes first: the terminal, /shiploop:go, or a .loop/ANSWER file.
 export async function askUser(s, question) {
   s.question = question;
   render(s);
   notify(`Needs you: ${question}`);
   paused = true;
   writeInbox("question", question);
-  if (!tty) console.log(`NEEDS_YOU ${question} (reply with /shiploop:answer or write .loop/ANSWER)`);
+  if (!tty) console.log(`NEEDS_YOU ${question} (reply with /shiploop:go <reply> or write .loop/ANSWER)`);
   const ac = new AbortController();
   const answers = [waitForFile(ac.signal)];
   if (process.stdin.isTTY) answers.push(askTerminal(ac.signal));
@@ -122,7 +122,7 @@ function html(s) {
     })
     .join("");
   const ask = s.question
-    ? `<div class="ask">✋ <b>Needs you</b><br>${esc(s.question)}<br><small>Answer in the terminal, or /shiploop:answer in Claude.</small></div>`
+    ? `<div class="ask">✋ <b>Needs you</b><br>${esc(s.question)}<br><small>Answer in the terminal, or /shiploop:go &lt;reply&gt; in Claude.</small></div>`
     : "";
   const end = s.finished ? `<div class="end">${esc(s.finished)}</div>` : "";
   const refresh = s.finished ? "" : '<meta http-equiv="refresh" content="2">';
