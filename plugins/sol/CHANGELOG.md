@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.3.1
+- Fix: hook stop/web/contract no longer write to a directory when `agent_id` or the store id is empty (stderr "is a directory"). Tests cover it.
+
 ## 0.3.0
 - `planner` agent: simple plan, TDD or analytical design doc (read-only on the project).
 - `visual-explainer` skill: ELI10 visual HTML explainers, plus planner mode for visual design docs.

@@ -23,7 +23,7 @@ v0.4 folded `run`, `status`, `answer` and `goal` into `go`. `node scripts/ctl.mj
 
 Settings: optional `shiploop.json` at the project root overrides `tasks`, `goal`, `check`, `stacks`, `dbtMode`, `visualPlan`, `budgetUsd`, `profile`, `models`, `review`, `protect`, `unprotect`, and `allowedTools` (see `scripts/config.mjs`).
 
-Child sessions: `profile` (or `LOOP_PROFILE`) picks how each `claude -p` runs. `thin` (default) drops MCP and claude.ai connectors (project skills stay), and uses `~/.claude-thin` when it exists. `bare` uses `--bare` and needs `ANTHROPIC_API_KEY`; without one it falls back to `thin`. `full` uses your normal config.
+Child sessions: `profile` (or `LOOP_PROFILE`) picks how each `claude -p` runs. `thin` (default) drops MCP and claude.ai connectors (project skills stay), and uses `~/.claude-thin` when it exists. A custom `~/.claude-thin/settings.json` hooks entry must call plugin scripts by their plugin path, not `~/.claude/skills/...`. `bare` uses `--bare` and needs `ANTHROPIC_API_KEY`; without one it falls back to `thin`. `full` uses your normal config.
 
 ## Storage
 
