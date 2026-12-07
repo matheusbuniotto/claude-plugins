@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0
+- Agents pin `model` (haiku: sol-generic, sol-researcher; sonnet: planner, sol-coder, sol-reviewer, sol-generic-hi, sol-researcher-hi; opus: sol-coder-hi) and `maxTurns`.
+- Hooks parse stdin once (one jq call per hook event instead of one per field).
+- Hook failures print one stderr line and append to `.sol/hook-errors.log` when `.sol` exists. `run.sh` stays fail-open.
+- Tests cover the jq call budget, the error log, and eval layout. New eval: `evals/sol-researcher`.
+
 ## 0.3.1
 - Fix: hook stop/web/contract no longer write to a directory when `agent_id` or the store id is empty (stderr "is a directory"). Tests cover it.
 
