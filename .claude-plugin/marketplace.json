@@ -11,7 +11,7 @@
       "name": "sol",
       "source": "./plugins/sol",
       "description": "Subagent delegation with durable stores, terse output, opt-in PR reviewer and a stuck-loop kill switch.",
-      "version": "0.2.0",
+      "version": "0.3.1",
       "category": "productivity",
       "keywords": [
         "subagents",

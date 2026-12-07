@@ -2,5 +2,10 @@
   "name": "shiploop",
   "version": "0.4.0",
   "description": "Unattended multi-stack (Python, dbt, Go, Rust, Node) task loop over TASKS.md with $0 diff protect, Claude review fallback, and interactive Visual Plan Studio.",
-  "author": { "name": "har-x" }
+  "author": {
+    "name": "har-x"
+  },
+  "homepage": "https://github.com/matheusbuniotto/claude-plugins/tree/master/plugins/shiploop",
+  "repository": "https://github.com/matheusbuniotto/claude-plugins",
+  "license": "MIT"
 }
