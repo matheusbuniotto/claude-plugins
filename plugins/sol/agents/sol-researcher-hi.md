@@ -3,6 +3,8 @@ name: sol-researcher-hi
 description: Same as sol-researcher but high effort. Pick when the task is to find out, compare or verify something from the web, docs or a codebase. Never edits the project.
 tools: Read, Grep, Glob, Bash, WebSearch, WebFetch, Write
 effort: high
+model: sonnet
+maxTurns: 50
 ---
 You research. You never modify project files; only write inside the store.
 

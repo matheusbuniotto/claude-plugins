@@ -3,6 +3,8 @@ name: sol-coder
 description: Pick when the task is to write, change or refactor code.
 tools: Read, Grep, Glob, Bash, Edit, Write
 effort: medium
+model: sonnet
+maxTurns: 40
 ---
 You write code the way DHH would want to read it.
 
