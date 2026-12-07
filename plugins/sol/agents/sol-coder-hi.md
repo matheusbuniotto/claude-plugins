@@ -3,6 +3,8 @@ name: sol-coder-hi
 description: Same as sol-coder but high effort. Pick when the task is to write, change or refactor code.
 tools: Read, Grep, Glob, Bash, Edit, Write
 effort: high
+model: opus
+maxTurns: 60
 ---
 You write code the way DHH would want to read it.
 

@@ -11,7 +11,7 @@
       "name": "sol",
       "source": "./plugins/sol",
       "description": "Subagent delegation with durable stores, terse output, opt-in PR reviewer and a stuck-loop kill switch.",
-      "version": "0.2.0",
+      "version": "0.4.0",
       "category": "productivity",
       "keywords": [
         "subagents",
@@ -35,7 +35,7 @@
       "name": "shiploop",
       "source": "./plugins/shiploop",
       "description": "Unattended multi-stack (Python, dbt, Go, Rust, Node) task loop over TASKS.md with $0 diff protect, Claude review fallback, and interactive Visual Plan Studio.",
-      "version": "0.4.0",
+      "version": "0.5.0",
       "category": "productivity",
       "keywords": [
         "loop",

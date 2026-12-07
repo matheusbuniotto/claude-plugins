@@ -81,6 +81,17 @@ function lessons() {
 }
 
 // SessionStart / UserPromptSubmit: stdout becomes context, so Claude sees a waiting question or plan verdict.
+// Hook entry: reads the hook event JSON on stdin and always prints valid JSON:
+// {} when there is nothing to say, else hookSpecificOutput.additionalContext for that event.
+function hookEventName() {
+  if (process.stdin.isTTY) return "SessionStart";
+  try {
+    return JSON.parse(readFileSync(0, "utf8")).hook_event_name || "SessionStart";
+  } catch {
+    return "SessionStart";
+  }
+}
+
 function hook() {
   const msgs = [];
   if (existsSync(PATHS.planSubmitted)) {
@@ -96,7 +107,8 @@ function hook() {
   if (question) {
     msgs.push(`shiploop is paused and needs the user: "${question}". Tell the user; they reply with /shiploop:go <text>.`);
   }
-  return msgs.join("\n");
+  if (!msgs.length) return "{}";
+  return JSON.stringify({ hookSpecificOutput: { hookEventName: hookEventName(), additionalContext: msgs.join("\n") } });
 }
 
 const COMMANDS = { mode, status, answer, stop, lessons, hook };

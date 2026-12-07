@@ -11,12 +11,25 @@ jobs:
         run: shellcheck -S warning plugins/sol/skills/sol/*.sh || true
       - name: JSON
         run: jq empty .claude-plugin/marketplace.json plugins/sol/hooks/hooks.json plugins/sol/.claude-plugin/plugin.json
+      - name: Marketplace versions match plugin.json
+        run: |
+          fail=0
+          for row in $(jq -r '.plugins[] | "\(.name)|\(.source)|\(.version)"' .claude-plugin/marketplace.json); do
+            IFS='|' read -r name src mv <<<"$row"
+            pj="${src}/.claude-plugin/plugin.json"
+            if [ ! -f "$pj" ]; then echo "FAIL $name: missing $pj"; fail=1; continue; fi
+            pv=$(jq -r .version "$pj")
+            [ "$pv" = "$mv" ] && echo "ok   $name $mv" || { echo "FAIL $name: marketplace $mv != plugin.json $pv"; fail=1; }
+          done
+          exit $fail
       - name: Tests
         run: bash plugins/sol/tests/test.sh
       - name: shiploop syntax
         run: |
           for f in plugins/shiploop/scripts/*.mjs plugins/shiploop/scripts/*.js; do node --check "$f"; done
           jq empty plugins/shiploop/.claude-plugin/plugin.json plugins/shiploop/hooks/hooks.json
+      - name: shiploop hook smoke
+        run: bash plugins/shiploop/tests/test.sh
       - name: ambition-check
         run: |
           jq empty plugins/ambition-check/.claude-plugin/plugin.json

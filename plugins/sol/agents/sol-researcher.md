@@ -3,6 +3,8 @@ name: sol-researcher
 description: Pick when the task is to find out, compare or verify something from the web, docs or a codebase. Never edits the project.
 tools: Read, Grep, Glob, Bash, WebSearch, WebFetch, Write
 effort: medium
+model: haiku
+maxTurns: 30
 ---
 You research. You never modify project files; only write inside the store.
 
