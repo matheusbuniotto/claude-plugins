@@ -62,39 +62,75 @@ function run(cmd, argv, env = process.env) {
 
 const runCheck = () => run("sh", ["-c", getCheckCommand(changedFiles())]);
 
-async function claude(model, prompt, extra = []) {
-  const r = await run(
-    "claude",
-    [
-      "-p",
-      ...PROFILE.flags,
-      "--output-format",
-      "json",
-      "--model",
-      model,
-      "--max-budget-usd",
-      BUDGET,
-      ...extra,
-      "--",
-      prompt,
-    ],
-    PROFILE.env,
-  );
+// Concurrency cap: child `claude -p` calls wait for a slot (config.concurrency, default 1 = sequential).
+const slots = { free: Math.max(1, Number(config.concurrency) || 1), queue: [] };
+async function withSlot(fn) {
+  if (slots.free > 0) slots.free -= 1;
+  else await new Promise((resolve) => slots.queue.push(resolve));
   try {
-    const j = JSON.parse(r.stdout);
-    return { ok: r.ok && !j.is_error, out: String(j.result ?? ""), cost: j.total_cost_usd ?? 0 };
-  } catch {
-    return r;
+    return await fn();
+  } finally {
+    const next = slots.queue.shift();
+    if (next) next();
+    else slots.free += 1;
+  }
+}
+
+// Rate limits: the child exits non-zero or returns is_error with a 429 / rate-limit message.
+const RATE_LIMIT = /\b429\b|rate[ _-]?limit|too many requests|overloaded/i;
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const backoffMs = (attempt, { baseMs, maxMs }) =>
+  Math.min(maxMs, baseMs * 2 ** attempt) * (0.8 + Math.random() * 0.4); // +/-20% jitter
+
+// Read-only calls (plan, review, note) get the conservative list; build gets the stack list.
+const READ_ONLY_TOOLS = config.childAllowedTools;
+
+async function claude(model, prompt, extra = [], tools = READ_ONLY_TOOLS) {
+  const args = [
+    "-p",
+    ...PROFILE.flags,
+    "--output-format",
+    "json",
+    "--model",
+    model,
+    "--max-budget-usd",
+    BUDGET,
+    "--max-turns",
+    String(config.maxTurns),
+    ...(tools.length ? ["--allowedTools", ...tools] : []),
+    ...extra,
+    "--",
+    prompt,
+  ];
+  const { attempts } = config.retry;
+  for (let attempt = 0; ; attempt += 1) {
+    const r = await withSlot(() => run("claude", args, PROFILE.env));
+    let parsed = null;
+    try {
+      parsed = JSON.parse(r.stdout);
+    } catch {
+      parsed = null;
+    }
+    const text = parsed ? String(parsed.result ?? "") : r.out;
+    const limited = !r.ok && RATE_LIMIT.test(`${r.out} ${text}`);
+    if (limited && attempt + 1 < attempts) {
+      const wait = backoffMs(attempt, config.retry);
+      logEvent({ kind: "rate_limit", model, attempt: attempt + 1, waitMs: Math.round(wait) });
+      await sleep(wait);
+      continue;
+    }
+    if (!parsed) return r;
+    return { ok: r.ok && !parsed.is_error, out: text, cost: parsed.total_cost_usd ?? 0 };
   }
 }
 
 const build = (prompt) =>
-  claude(MODELS.build, prompt + ASK_RULE, [
-    "--permission-mode",
-    "acceptEdits",
-    "--allowedTools",
-    ...config.allowedTools,
-  ]);
+  claude(
+    MODELS.build,
+    prompt + ASK_RULE,
+    ["--permission-mode", "acceptEdits"],
+    config.allowedTools,
+  );
 
 function pick() {
   const t = nextOpen(TASKS);
