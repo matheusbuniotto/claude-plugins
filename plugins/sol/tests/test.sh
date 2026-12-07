@@ -22,6 +22,12 @@ chk "parallel cap" "already running" "$(mkdir -p $T/.sol/r5; j '"tool_input":{"s
 echo 3 > "$T/.sol/PRO"; (cd "$T" && "$OLDPWD/skills/sol/stop.sh" >/dev/null); [ ! -f "$T/.sol/PRO" ] && ok "stop.sh ends pro mode" || bad "stop.sh"
 [ -z "$(j '"tool_input":{"subagent_type":"sol-coder","prompt":"use .sol/r6"}' | $H pre)" ] && ok "slots freed by stop.sh" || bad "slots freed"
 
+# empty agent_id / id must not reach rm or redirects on a directory (stderr stays empty)
+E=$(printf '{"cwd":"%s","session_id":"t","hook_event_name":"SubagentStop"}' "$T")
+err=$(echo "$E" | $H stop 2>&1 >/dev/null); [ -z "$err" ] && ok "stop with no agent_id: no stderr" || bad "stop with no agent_id: stderr (${err:0:120})"
+err=$(printf '{"cwd":"%s","session_id":"t","agent_type":"sol-researcher","tool_name":"WebSearch"}' "$T" | $H web 2>&1 >/dev/null); [ -z "$err" ] && ok "web with no agent_id: no stderr" || bad "web with no agent_id: stderr (${err:0:120})"
+err=$(printf '{"cwd":"%s","session_id":"t","tool_input":{"subagent_type":"sol-coder","prompt":"use .sol/r9"}}' "$T" | $H contract 2>&1 >/dev/null); [ -z "$err" ] && ok "contract with no agent_id: no stderr" || bad "contract with no agent_id: stderr (${err:0:120})"
+
 # fail-open on a broken hook
 B=$(mktemp -d); cp skills/sol/*.sh "$B"; echo "(((" >> "$B/hook.sh"
 out=$(echo '{}' | "$B/run.sh" guard 2>&1); rc=$?

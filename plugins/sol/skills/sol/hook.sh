@@ -17,7 +17,7 @@ deny() { jq -nc --arg r "$1" '{hookSpecificOutput:{hookEventName:"PreToolUse",pe
 case "$1" in
 contract) # SubagentStart: claim the oldest unclaimed dispatched store, log, inject the sol contract
   for r in $(ls -tr "$S/run" 2>/dev/null); do   # mkdir is atomic: concurrent starts can't claim the same store
-    [ -d ".sol/$r" ] && mkdir "$S/claim.$r" 2>/dev/null && { echo "$r" > "$S/own/$(j .agent_id)"; break; }
+    [ -d ".sol/$r" ] && mkdir "$S/claim.$r" 2>/dev/null && { [ -n "$(j .agent_id)" ] && echo "$r" > "$S/own/$(j .agent_id)"; break; }
   done
   ev start
   jq -nc --arg c "sol contract: the prompt gives a store \`.sol/<id>\`. Read its task.md first and resume from the last checkpoint. Append a \`CHECKPOINT n: ...\` line after each step. Write the full result to <store>/out.md; if pro mode is on (.sol/PRO exists) end it with a \`## next\` section: up to 3 concrete follow-up tasks, one line each. out.md starts with a 3-line TL;DR, then short bullet sections (no section over 7 lines, bold the key terms, no walls of text). Final reply: max 3 lines - status emoji (✅/⚠️/⛔), one-line result of max 12 words, path. Researchers: at most $MAX_WEB web calls; stop as soon as the answer is supported." '{hookSpecificOutput:{hookEventName:"SubagentStart",additionalContext:$c}}'
@@ -40,6 +40,7 @@ log) # PostToolUse(Write|Edit|Bash): journal every mutating tool call of sol age
   ;;
 web) # PreToolUse(WebSearch|WebFetch): cap per researcher
   case "$(j .agent_type)" in sol-researcher|sol-researcher-hi) ;; *) exit 0;; esac
+  [ -n "$(j .agent_id)" ] || exit 0   # no agent id: nothing to count against
   f="$S/web/$(j .agent_id)"; n=$(( $(cat "$f" 2>/dev/null || echo 0) + 1 )); echo $n > "$f"
   [ "$n" -gt "$MAX_WEB" ] && deny "web budget spent ($MAX_WEB calls). Write out.md from what you have; mark gaps as uncertain."
   ;;
@@ -56,7 +57,10 @@ pre) # PreToolUse(Agent): cap parallel sol agents, create store + task.md
   ;;
 stop) # SubagentStop: block until out.md exists, then unregister
   t=$(j .agent_transcript_path); id=$([ -f "$t" ] && grep -oE '\.sol/[A-Za-z0-9._-]*[A-Za-z0-9_]' "$t" | head -1)
-  done_() { ev stop; rmdir "$S/claim.${id#.sol/}" 2>/dev/null; rm -f "$S/web/$(j .agent_id)" "$S/run/${id#.sol/}"; exit 0; }
+  done_() { # unregister only what this agent actually owns; empty ids would point rm at a directory
+    ev stop; [ -n "$id" ] && rmdir "$S/claim.${id#.sol/}" 2>/dev/null
+    [ -n "$(j .agent_id)" ] && rm -f "$S/web/$(j .agent_id)"
+    [ -n "$id" ] && rm -f "$S/run/${id#.sol/}"; exit 0; }
   [ "$(j .stop_hook_active)" = true ] && done_
   if [ -n "$id" ] && [ ! -f "$id/out.md" ]; then
     jq -nc --arg r "sol: write full result to $PWD/$id/out.md (keep the .sol/ segment), append a checkpoint to $id/task.md, then reply in max 3 lines." '{decision:"block",reason:$r}'
