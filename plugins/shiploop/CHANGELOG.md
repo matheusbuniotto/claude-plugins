@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.5.1
+- Plan and build prompts tell the child to reuse a library already in the project before reimplementing (`LIB_RULE`); the review prompt flags reimplemented library features. Tests assert the rule text.
+
 ## 0.5.0
 - Rate limits: child `claude -p` calls retry 429 / rate-limit errors with exponential backoff and jitter (`retry`).
 - Concurrency cap for child calls (`concurrency`, default 1).

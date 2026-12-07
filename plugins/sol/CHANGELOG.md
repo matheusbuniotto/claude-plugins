@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.4.1
+- sol-coder / sol-coder-hi check for an existing project library before writing new code; reimplementing needs a one-line PR justification. sol-reviewer flags reimplemented library features as 🟠. Tests assert the rule text.
+
 ## 0.4.0
 - Agents pin `model` (haiku: sol-generic, sol-researcher; sonnet: planner, sol-coder, sol-reviewer, sol-generic-hi, sol-researcher-hi; opus: sol-coder-hi) and `maxTurns`.
 - Hooks parse stdin once (one jq call per hook event instead of one per field).

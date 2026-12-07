@@ -16,4 +16,10 @@ done
 run_hook SessionStart
 [ "$OUT" = "{}" ] && ok "SessionStart with nothing pending: {}" || bad "SessionStart idle output (${OUT:0:120})"
 
+# reuse-library rule reaches build/plan (LIB_RULE) and review (LIB_REVIEW) prompts
+L=scripts/loop.mjs
+grep -q "check whether a library already in the project" "$L" && grep -q "prompt + LIB_RULE" "$L" && grep -q '${LIB_RULE}${ASK_RULE}' "$L" \
+  && ok "lib rule in build and plan prompts" || bad "lib rule missing from build/plan prompts"
+grep -q '${LIB_REVIEW}' "$L" && ok "lib rule in review prompt" || bad "lib rule missing from review prompt"
+
 exit $fail

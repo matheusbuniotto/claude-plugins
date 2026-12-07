@@ -48,6 +48,12 @@ for d in evals/*/; do
     && ok "eval layout $(basename "$d")" || bad "eval layout $(basename "$d")"
 done
 
+# reuse-library rule present in coder and reviewer prompts
+for f in agents/sol-coder.md agents/sol-coder-hi.md; do
+  grep -q "check if a library already in the project" "$f" && ok "lib rule: $f" || bad "lib rule missing: $f"
+done
+grep -q "Reimplemented library features" agents/sol-reviewer.md && ok "lib rule: reviewer" || bad "lib rule missing: reviewer"
+
 # fail-open on a broken hook
 B=$(mktemp -d); cp skills/sol/*.sh "$B"; echo "(((" >> "$B/hook.sh"
 out=$(echo '{}' | "$B/run.sh" guard 2>&1); rc=$?

@@ -20,6 +20,11 @@ const PROFILE = childProfile(process.env.LOOP_PROFILE ?? config.profile);
 const STUDIO_SCRIPT = fileURLToPath(new URL("./plan-studio.mjs", import.meta.url));
 const ASK_RULE =
   "\nIf you need a decision only the user can make, or you are truly blocked, stop and output one line: NEEDS_YOU: <short question>.";
+// Reuse before reimplementing: checked in plan, build and review.
+const LIB_RULE =
+  "\nBefore writing new code, check whether a library already in the project (package.json, pyproject, go.mod, Cargo.toml; its docs or installed source) provides it; use that API instead of reimplementing. If you reimplement anyway, justify it in one line in your summary.";
+const LIB_REVIEW =
+  "Flag any reimplemented feature that a library already in the project provides (name the library API).";
 let status;
 let child;
 let studioProc;
@@ -127,7 +132,7 @@ async function claude(model, prompt, extra = [], tools = READ_ONLY_TOOLS) {
 const build = (prompt) =>
   claude(
     MODELS.build,
-    prompt + ASK_RULE,
+    prompt + LIB_RULE + ASK_RULE,
     ["--permission-mode", "acceptEdits"],
     config.allowedTools,
   );
@@ -214,7 +219,7 @@ async function review(task, untrackedAtStart, guidance) {
   const docs = existingDocs().join(", ") || "project conventions";
   const checks = reviewChecklist(config.detected.stacks);
   const ask = `Review the diff in ${task.dir}/diff.patch for task "${task.text}" (${taskGuidance(task.type)}) against ${docs}.
-${checks ? `${checks}\n` : ""}Start your reply with one line: VERDICT: SHIP when there are no real problems, else VERDICT: FIX.
+${checks ? `${checks}\n` : ""}${LIB_REVIEW}\nStart your reply with one line: VERDICT: SHIP when there are no real problems, else VERDICT: FIX.
 After FIX, list only real problems as file:line, why, fix (max 10). Work left for later tasks is not a problem.`;
   const r =
     rev.engine === "cursor-agent"
@@ -364,7 +369,7 @@ async function runTask(task, untrackedAtStart) {
   const docs = existingDocs().join(" and ");
   const docsNote = docs ? `Read ${docs}. ` : "";
   const planPrompt = `Task: ${task.text}\nStacks: ${config.detected.stacks.join(", ") || "generic"}. ${taskGuidance(task.type)}\n${docsNote}Output only the plan, no code edits:
-${planFormat(requireOutcome)}${ASK_RULE}`;
+${planFormat(requireOutcome)}${LIB_RULE}${ASK_RULE}`;
   const plan = await approvedPlan(
     task,
     planPrompt,
