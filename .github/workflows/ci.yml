@@ -28,6 +28,8 @@ jobs:
         run: |
           for f in plugins/shiploop/scripts/*.mjs plugins/shiploop/scripts/*.js; do node --check "$f"; done
           jq empty plugins/shiploop/.claude-plugin/plugin.json plugins/shiploop/hooks/hooks.json
+      - name: shiploop hook smoke
+        run: bash plugins/shiploop/tests/test.sh
       - name: ambition-check
         run: |
           jq empty plugins/ambition-check/.claude-plugin/plugin.json

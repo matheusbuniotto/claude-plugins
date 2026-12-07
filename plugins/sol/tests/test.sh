@@ -42,6 +42,12 @@ N=$(mktemp -d); echo "not json" | (cd "$N" && "$HA" guard >/dev/null 2>&1); [ ! 
 rm -rf "$SHIM" "$N"
 rm -f "$T/.sol/hook-errors.log"
 
+# eval layout (plugins/shiploop/evals/goal-create style): prompt frontmatter and graders for each sol eval
+for d in evals/*/; do
+  [ -f "$d/prompt.md" ] && grep -q '^max_turns:' "$d/prompt.md" && ls "$d"graders/*.md >/dev/null 2>&1 \
+    && ok "eval layout $(basename "$d")" || bad "eval layout $(basename "$d")"
+done
+
 # fail-open on a broken hook
 B=$(mktemp -d); cp skills/sol/*.sh "$B"; echo "(((" >> "$B/hook.sh"
 out=$(echo '{}' | "$B/run.sh" guard 2>&1); rc=$?
