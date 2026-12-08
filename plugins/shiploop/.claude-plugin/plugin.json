@@ -1,6 +1,6 @@
 {
   "name": "shiploop",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "description": "Unattended multi-stack (Python, dbt, Go, Rust, Node) task loop over TASKS.md with $0 diff protect, Claude review fallback, and interactive Visual Plan Studio.",
   "author": {
     "name": "har-x"

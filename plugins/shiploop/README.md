@@ -12,7 +12,7 @@ Commands:
 - `/shiploop:go [reply | goal <intent> | status | board | all | approve]` reads the project state and does the next useful thing:
   - a paused loop: sends your args as the answer
   - a running loop: shows status
-  - no goal and no open tasks: drafts `END-GOAL.md` with you
+  - no goal and no open tasks: interviews you (grill-style questions with a recommended answer each), then drafts `END-GOAL.md`
   - outcomes with no task: drafts `O<n>`-tagged tasks
   - open tasks: runs the loop
   - everything done: opens the goal board
@@ -44,3 +44,7 @@ TASKS.md          - [ ] Add login form O2 #t3     open (O<n> tags optional)
 ```
 
 `node scripts/ctl.mjs lessons` lists every answer you gave a paused loop: repeats should become a check.
+
+## Credit
+
+The goal interview in `/shiploop:go goal` adapts the `grill-me` / `grilling` skill by Matt Pocock (MIT, https://github.com/mattpocock/skills). The interview is self-contained; no other skill is needed.

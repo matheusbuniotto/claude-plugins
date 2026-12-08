@@ -22,4 +22,9 @@ grep -q "check whether a library already in the project" "$L" && grep -q "prompt
   && ok "lib rule in build and plan prompts" || bad "lib rule missing from build/plan prompts"
 grep -q '${LIB_REVIEW}' "$L" && ok "lib rule in review prompt" || bad "lib rule missing from review prompt"
 
+# goal interview runs before drafting, even when an intent is passed
+S=skills/go/SKILL.md
+grep -q 'always run the interview in step 3, even when an intent was given' "$S" && grep -q '❓ \*\*Q<n>\*\*' "$S" \
+  && ok "goal interview rule in go skill" || bad "goal interview rule missing from go skill"
+
 exit $fail
