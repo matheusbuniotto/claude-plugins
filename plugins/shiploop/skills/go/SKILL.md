@@ -35,10 +35,15 @@ Run `BOARD` and report its one summary line; the board opens in the browser. In 
 
 Create or extend the goal file (`goalFile` from the JSON, default `END-GOAL.md`).
 
-1. Take the intent from the arguments after `goal`. If there is none, ask one question: "What should be true when this project is done?"
-2. Read `README.md`, the existing goal file and the tasks file to ground the outcomes in the real project.
-3. Draft 2–6 outcomes, each observable and checkable, never a task. Write each as exactly one line: `<n>. **<Title>.** <what is true, and how you would check it>` (numbers 1–9; the period goes inside the bold). Keep existing outcomes and their numbers; add new ones after them.
-4. Show the draft and wait for approval or edits. Then write the file and go on to **Tasks**.
+1. Take the intent from the arguments after `goal`. If there is none, ask one question: "What should be true when this project is done?" The intent is a starting point: always run the interview in step 3, even when an intent was given.
+2. Read `README.md`, the existing goal file and the tasks file to ground the interview in the real project. Find facts yourself; never ask the user for what the files answer.
+3. Interview the user until you share an understanding of the goal (adapted from Matt Pocock's grill-me, MIT, github.com/mattpocock/skills). Treat the goal as a design tree: each answer opens the questions under it. Work in rounds:
+   - Ask the frontier: every question whose prerequisites are answered, numbered, at most 5 per round. Format each as `❓ **Q<n>** - **<title>**: <question>` followed by `➡️ <your recommended answer>`. Word each so "yes" accepts your recommendation.
+   - Cover in order: what done looks like for the user, who it is for, what is out of scope, constraints (stack, deadline, what must not break), and how each outcome would be checked.
+   - Wait for the answers, then recompute the frontier and ask the next round.
+   - Stop when the frontier is empty or the user says it is enough. Name any assumption still open and continue to step 4.
+4. Draft 2–6 outcomes, each observable and checkable, never a task. Write each as exactly one line: `<n>. **<Title>.** <what is true, and how you would check it>` (numbers 1–9; the period goes inside the bold). Keep existing outcomes and their numbers; add new ones after them.
+5. Show the draft and wait for approval or edits. Then write the file and go on to **Tasks**.
 
 ## Tasks
 
