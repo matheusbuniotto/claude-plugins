@@ -1,0 +1,10 @@
+{
+  "name": "fabrica",
+  "version": "0.1.0",
+  "description": "A Fábrica: você fala como CEO em uma frase; a tripulação planeja, constrói em worktree, revisa (código, prints, fatos) e devolve uma carta. Projeto configurado em .fabrica/.",
+  "author": { "name": "Matheus Buniotto" },
+  "homepage": "https://github.com/matheusbuniotto/claude-plugins/tree/master/plugins/fabrica",
+  "repository": "https://github.com/matheusbuniotto/claude-plugins",
+  "license": "MIT",
+  "keywords": ["orchestration", "agents", "review", "pt-BR"]
+}

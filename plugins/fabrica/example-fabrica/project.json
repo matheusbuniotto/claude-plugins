@@ -1,0 +1,34 @@
+{
+  "_leia": "Peça do projeto: tudo que a fábrica precisa saber deste repo. Copie esta pasta para .fabrica/ na raiz do projeto e adapte. Mudar este arquivo é mudar gate: só com o CEO.",
+  "name": "Meu Projeto",
+  "lang": "pt-BR",
+  "conventions": ".fabrica/PROJECT.md",
+  "runs": ".fabrica/runs",
+  "env": {
+    "SITE_URL": "https://exemplo.com.br"
+  },
+  "checks": [
+    { "name": "testes", "cmd": "npm test", "timeout": 180 },
+    { "name": "build", "cmd": "npm run build", "timeout": 300 }
+  ],
+  "build": { "cmd": "npm run build", "dist": "dist" },
+  "risk": {
+    "low": ["^src/pages/", "^tests/", "^public/", "^\\.fabrica/runs/"],
+    "high": [
+      ["^(api|server)/", "mexe em backend"],
+      ["analytics|events\\.yml", "mexe em analytics ou privacidade"],
+      ["^src/(layouts|components)/", "mexe em layout compartilhado"]
+    ],
+    "maxLines": 400
+  },
+  "lint": {
+    "banned": ["imperdível", "incrível", "o melhor", "revolucionári[oa]", "experiência única"],
+    "windups": ["a verdade é que", "sem dúvida", "vale ressaltar", "no mundo de hoje"],
+    "visited": null,
+    "titleMax": 60,
+    "descMax": 155
+  },
+  "skills": {
+    "texto, título, meta": "copy-geo"
+  }
+}
