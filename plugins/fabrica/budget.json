@@ -1,0 +1,8 @@
+{
+  "currency": "USD",
+  "per_task_usd": { "small": 0.5, "medium": 2, "large": 6 },
+  "warn_at": 0.8,
+  "stop_at": 1.0,
+  "opus_requires": ["ceo_request", "escalation_after_failure"],
+  "note": "Tetos iniciais, ajustar depois de 10 cartas. Contagem automática ainda não ligada: a Rumo anota o gasto estimado em runs/."
+}

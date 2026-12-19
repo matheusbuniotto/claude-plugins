@@ -58,6 +58,19 @@
         "review",
         "prompting"
       ]
+    },
+    {
+      "name": "fabrica",
+      "source": "./plugins/fabrica",
+      "description": "A Fábrica: fale como CEO em uma frase; a tripulação planeja, constrói em worktree, revisa e devolve uma carta.",
+      "version": "0.1.0",
+      "category": "productivity",
+      "keywords": [
+        "orchestration",
+        "agents",
+        "review",
+        "pt-BR"
+      ]
     }
   ]
 }

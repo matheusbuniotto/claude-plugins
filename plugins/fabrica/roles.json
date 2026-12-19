@@ -1,0 +1,35 @@
+{
+  "_leia": "Fonte única de quem pode o quê. O hook guard.mjs lê este arquivo a cada comando. 'main' = sessão principal (Rumo ou você). Mudar isto é mudar um gate: só com o CEO.",
+  "tools": {
+    "tools/web.mjs": [
+      "main",
+      "fonte"
+    ],
+    "tools/jev.mjs": [
+      "main"
+    ],
+    "tools/shots.mjs": [
+      "main"
+    ],
+    "tools/caixa.mjs": [
+      "main"
+    ],
+    "checks/risk.mjs": [
+      "main"
+    ],
+    "tools/fatos.mjs": [
+      "main"
+    ],
+    "tools/plano.mjs": [
+      "main"
+    ],
+    "tools/estado.mjs": [
+      "main"
+    ]
+  },
+  "read_only": [
+    "lupa",
+    "bia",
+    "fonte"
+  ]
+}

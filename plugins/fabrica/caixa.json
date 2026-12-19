@@ -1,0 +1,10 @@
+{
+  "_leia": "Preço em US$ por milhão de tokens, por modelo. O subagente devolve só o total (subagent_tokens), então o custo usa um preço misto: entrada × in_share + saída × (1 − in_share). É estimativa: confira os preços em anthropic.com/pricing e openrouter.ai e edite aqui.",
+  "in_share": 0.85,
+  "models": {
+    "haiku": { "in": 1, "out": 5 },
+    "sonnet": { "in": 3, "out": 15 },
+    "opus": { "in": 5, "out": 25 },
+    "jev": { "in": 0, "out": 0 }
+  }
+}
